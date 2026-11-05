@@ -126,9 +126,10 @@ has_repo() {
 
 unset_mirror_variables() {
 	unset MAIN
-	unset X11
-	unset ROOT
 	unset WEIGHT
+
+    # Custom Addition for multiple repo distribution
+    unset OPEN_JDK
 }
 
 get_mirror_url() {
@@ -172,6 +173,11 @@ get_mirror_url() {
 		echo "Warn: Ignoring mirror '$_mirror' with invalid weight '${WEIGHT:-}'" >&2
 		return 0
 	fi
+	
+	if [[ -n "${OPEN_JDK:-}" && ! "${OPEN_JDK}" =~ ^https?://[^[:space:]]+$ ]]; then
+		echo "Warn: Invalid OPEN_JDK url '${OPEN_JDK}'" >&2
+		return 0
+	fi
 
 	echo "$MAIN"
 }
@@ -206,11 +212,12 @@ select_mirror() {
 	elif [ -L "@TERMUX_PREFIX@/etc/termux/chosen_mirrors" ]; then
 		# Broken symlink, use all mirrors
 		mirrors=("${MIRROR_BASE_DIR}/default")
-		mirrors+=($(find "${MIRROR_BASE_DIR}"/{asia,chinese_mainland,europe,north_america,oceania,russia}/ -type f ! -name "*\.dpkg-old" ! -name "*\.dpkg-new" ! -name "*~"))
+		mirrors+=($(find "${MIRROR_BASE_DIR}"/asia/ -type f ! -name "*\.dpkg-old" ! -name "*\.dpkg-new" ! -name "*~"))
 	else
 		echo "No mirror or mirror group selected. You might want to select one by running 'termux-change-repo'"
 		mirrors=("${MIRROR_BASE_DIR}/default")
-		mirrors+=($(find ${MIRROR_BASE_DIR}/{asia,chinese_mainland,europe,north_america,oceania,russia}/ -type f ! -name "*\.dpkg-old" ! -name "*\.dpkg-new" ! -name "*~"))
+		mirrors+=($(find ${MIRROR_BASE_DIR}/asia/ -type f ! -name "*\.dpkg-old" ! -name "*\.dpkg-new" ! -name "*~"))
+		mirrors+=($(find ${MIRROR_BASE_DIR}/asia/ -type f ! -name "*\.dpkg-old" ! -name "*\.dpkg-new" ! -name "*~"))
 	fi
 
 	# Ensure `curl` can execute, otherwise all mirror checks will fail with `bad`.
@@ -254,6 +261,9 @@ select_mirror() {
 
 	has_repo_x11="$(has_repo x11)"
 	has_repo_root="$(has_repo root)"
+	
+	# Custom Addition for multiple repo distribution
+	has_repo_open_jdk="$(has_repo open_jdk)"
 
 	set +e
 	i=0
@@ -368,7 +378,12 @@ select_mirror() {
 			;;
 			# There should always be a main repo, so fallback to
 			# creating sources.list if the `main.sources` file is missing
-			*) echo "deb $MAIN stable main" > "@TERMUX_PREFIX@/etc/apt/sources.list";;
+			*)
+        echo "deb $MAIN stable main" > "@TERMUX_PREFIX@/etc/apt/sources.list"
+        if [ -n "$BUILD_TOOLS" ]; then
+          echo "deb $BUILD_TOOLS stable main" >> "@TERMUX_PREFIX@/etc/apt/sources.list"
+    		fi
+        ;;
 		esac
 
 		case "${has_repo_x11:-}" in
@@ -386,6 +401,18 @@ select_mirror() {
 			;;
 			'legacy') echo "deb $ROOT root stable" > "@TERMUX_PREFIX@/etc/apt/sources.list.d/root.list";;
 		esac
+		
+		# Custom Addition for multiple repo distribution
+		case "${has_repo:-}" in
+			'deb822')
+				sed -i -e "s|URIs:.*|$(sed_escape_replacement "URIs: $OPEN_JDK")|" \
+				"@TERMUX_PREFIX@/etc/apt/sources.list.d/open_jdk.sources"
+			;;
+			'legacy')
+				echo "deb $OPEN_JDK stable main" > "@TERMUX_PREFIX@/etc/apt/sources.list.d/open_jdk.list"
+			;;
+		esac
+    
 	)
 }
 
