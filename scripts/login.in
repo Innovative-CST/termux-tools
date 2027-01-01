@@ -68,9 +68,10 @@ fi
 # - https://github.com/termux/termux-packages/commit/6fb2bb2f
 if [ -f "@TERMUX_PREFIX@/lib/libtermux-exec-ld-preload.so" ]; then
 	export LD_PRELOAD="@TERMUX_PREFIX@/lib/libtermux-exec-ld-preload.so"
+	export LD_PRELOAD="@TERMUX_PREFIX@/lib/libtermux-exec-ld-preload.so${LD_PRELOAD:+:$LD_PRELOAD}"
 	$SHELL -c "coreutils --coreutils-prog=true" > /dev/null 2>&1 || unset LD_PRELOAD
 elif [ -f "@TERMUX_PREFIX@/lib/libtermux-exec.so" ]; then
-	export LD_PRELOAD="@TERMUX_PREFIX@/lib/libtermux-exec.so"
+	export LD_PRELOAD="@TERMUX_PREFIX@/libtermux-exec.so${LD_PRELOAD:+:$LD_PRELOAD}"
 	$SHELL -c "coreutils --coreutils-prog=true" > /dev/null 2>&1 || unset LD_PRELOAD
 fi
 
